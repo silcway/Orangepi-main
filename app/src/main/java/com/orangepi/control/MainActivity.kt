@@ -12,7 +12,12 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.net.URL
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /**
@@ -59,7 +64,7 @@ class MainActivity : AppCompatActivity() {
         val saved = prefs.getString("ip", null)
         val list = (listOfNotNull(saved) + candidates).distinct()
         thread {
-            val hit = list.firstOrNull { ping(it) }
+            val hit = list.firstOrNull { ping(it) } ?: scanLan()
             runOnUiThread {
                 if (hit != null) {
                     prefs.edit().putString("ip", hit).apply()
@@ -68,6 +73,26 @@ class MainActivity : AppCompatActivity() {
                     askAddress()
                 }
             }
+        }
+    }
+
+    /** The router assigns the board's address, so look through the phone's own /24. */
+    private fun scanLan(): String? {
+        // local links only, never the mobile-data interface
+        val own = NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.name.startsWith("wlan") || it.name.startsWith("swlan") || it.name.startsWith("ap") }
+            .flatMap { it.inetAddresses.toList() }
+            .filter { it is Inet4Address && it.isSiteLocalAddress }
+            .mapNotNull { it.hostAddress }
+        val hosts = own.flatMap { a -> (1..254).map { a.substringBeforeLast('.') + "." + it } - a }
+        if (hosts.isEmpty()) return null
+        val pool = Executors.newFixedThreadPool(32)
+        return try {
+            pool.invokeAny(hosts.map { h -> Callable { if (ping(h)) h else error("no hub") } })
+        } catch (e: ExecutionException) {
+            null
+        } finally {
+            pool.shutdownNow()
         }
     }
 
