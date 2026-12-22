@@ -19,12 +19,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+        shell: bash
+        run: gradle assembleDebug --no-daemon 2>&1 | tee build.log
+
+      - name: Surface build error
+        if: failure()
+        shell: bash
+        run: |
+          m=$(grep -E -A8 'What went wrong|^e: |FAILURE:' build.log | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error::$m"
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk orangepi.apk

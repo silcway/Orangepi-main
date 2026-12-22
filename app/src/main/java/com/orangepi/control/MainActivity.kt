@@ -26,6 +26,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private val port = 8088
     private val prefs by lazy { getSharedPreferences("orangepi", MODE_PRIVATE) }
+    private val version by lazy {
+        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+    }
 
     // addresses tried in order; the saved one (if any) is prepended at runtime
     private val candidates = listOf("192.168.50.1", "192.168.7.1")
@@ -47,6 +50,7 @@ class MainActivity : AppCompatActivity() {
                 if (r.isForMainFrame) discoverOrAsk(force = true)
             }
         }
+        Toast.makeText(this, "Orangepi v$version", Toast.LENGTH_SHORT).show()
         discoverOrAsk(force = false)
     }
 
@@ -81,7 +85,7 @@ class MainActivity : AppCompatActivity() {
             setText(prefs.getString("ip", ""))
         }
         AlertDialog.Builder(this)
-            .setTitle("Orangepi не найден")
+            .setTitle("Orangepi не найден · v$version")
             .setMessage("Подключите телефон к плате (Wi-Fi-точка OrangePi, кабель или общая сеть) и укажите адрес, либо повторите поиск.")
             .setView(input)
             .setPositiveButton("Открыть") { _, _ ->
